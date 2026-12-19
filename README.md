@@ -21,8 +21,10 @@ sudo insmod kernel/po7_660_led.ko
 ./target/debug/po7-660-led gui
 ```
 
-Choose **All zones** or an individual zone, then pick a color and select
-**Apply color** or choose **Turn off**. The window runs as your desktop user.
+Choose **Alle Zonen** or an individual zone, then click a preset or confirm a
+custom color. **Alles aus** turns off all five zones regardless of the current
+selection. Each zone displays the current RGB color read from the firmware.
+The window runs as your desktop user.
 Reading colors requires no authentication. Polkit authenticates each write
 using the same executable's CLI. After rebuilding the module, unload any
 older copy with `sudo rmmod po7_660_led` before loading the new one.
