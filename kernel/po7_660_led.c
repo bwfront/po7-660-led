@@ -17,11 +17,17 @@
 #define ACER_GAMING_GUID "7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56"
 #define SET_RGB 7
 #define GET_RGB 8
+#define DEFAULT_BRIGHTNESS 9
 
 static DEFINE_MUTEX(rgb_lock);
 
+struct zone_color {
+	u8 rgb[3];
+	u8 brightness;
+};
+
 static int rgb_call(struct device *dev, u32 method, u8 *request, size_t size,
-		    u8 *rgb)
+		    struct zone_color *color)
 {
 	struct acpi_buffer input = { size, request };
 	struct acpi_buffer output = { ACPI_ALLOCATE_BUFFER, NULL };
@@ -29,23 +35,24 @@ static int rgb_call(struct device *dev, u32 method, u8 *request, size_t size,
 	acpi_status status;
 	int ret;
 
-	mutex_lock(&rgb_lock);
 	status = wmidev_evaluate_method(to_wmi_device(dev), 0, method,
 					&input, &output);
-	mutex_unlock(&rgb_lock);
 
 	result = output.pointer;
 	if (ACPI_FAILURE(status)) {
 		ret = -EIO;
 	} else if (!result || result->type != ACPI_TYPE_BUFFER ||
-		   result->buffer.length < (rgb ? 8 : 4) ||
+		   result->buffer.length < (color ? 8 : 4) ||
 		   !result->buffer.pointer) {
 		ret = -EPROTO;
 	} else if (result->buffer.pointer[0]) {
 		ret = -EIO;
 	} else {
-		if (rgb)
-			memcpy(rgb, result->buffer.pointer + 1, 3);
+		if (color) {
+			memcpy(color->rgb, result->buffer.pointer + 1,
+			       sizeof(color->rgb));
+			color->brightness = result->buffer.pointer[4];
+		}
 		ret = 0;
 	}
 	kfree(output.pointer);
@@ -56,25 +63,42 @@ static ssize_t zone_show(struct device *dev, struct device_attribute *attr,
 			 char *buf)
 {
 	u8 request[4] = { BIT(to_sensor_dev_attr(attr)->index) };
-	u8 rgb[3];
-	int ret = rgb_call(dev, GET_RGB, request, sizeof(request), rgb);
+	struct zone_color color;
+	int ret;
 
+	mutex_lock(&rgb_lock);
+	ret = rgb_call(dev, GET_RGB, request, sizeof(request), &color);
+	mutex_unlock(&rgb_lock);
 	if (ret)
 		return ret;
-	return sysfs_emit(buf, "%02x%02x%02x\n", rgb[0], rgb[1], rgb[2]);
+	return sysfs_emit(buf, "%02x%02x%02x\n",
+			  color.rgb[0], color.rgb[1], color.rgb[2]);
 }
 
 static ssize_t zone_store(struct device *dev, struct device_attribute *attr,
 			  const char *buf, size_t count)
 {
 	u8 request[8] = { BIT(to_sensor_dev_attr(attr)->index) };
+	u8 query[4] = { request[0] };
+	struct zone_color previous;
 	int ret;
 
 	if (count != 6 && (count != 7 || buf[6] != '\n'))
 		return -EINVAL;
 	if (hex2bin(request + 2, buf, 3))
 		return -EINVAL;
+
+	mutex_lock(&rgb_lock);
+	if (request[2] || request[3] || request[4]) {
+		ret = rgb_call(dev, GET_RGB, query, sizeof(query), &previous);
+		if (ret)
+			goto unlock;
+		/* Black clears the PO7-660 brightness along with its color. */
+		request[5] = previous.brightness ?: DEFAULT_BRIGHTNESS;
+	}
 	ret = rgb_call(dev, SET_RGB, request, sizeof(request), NULL);
+unlock:
+	mutex_unlock(&rgb_lock);
 	if (ret)
 		return ret;
 	return count;
