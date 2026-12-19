@@ -1,75 +1,87 @@
-# PO7-660 LED control for Linux
+# Predator PO7-660 LED Control
 
-Control the RGB lighting on the Acer Predator Orion 7000 **PO7-660** from the
-command line. The Rust CLI uses a small Linux WMI kernel module that exposes
-five RGB zones through sysfs. The module checks the Acer model before binding.
+Control the case and fan lighting on the **Acer Predator Orion 7000 PO7-660**
+from Linux. The GTK window offers one-click color presets, a custom color
+picker, and an **Alles aus** button. You can apply colors to all five zones or
+adjust them individually. The same controls are available from the terminal.
 
-The WMI RGB commands were verified on a PO7-660 with BIOS 1.09. The zones are
-numbered 1–5 because their physical locations have yet to be mapped.
+The RGB interface was tested on a **PO7-660 with BIOS 1.09** using Linux
+`7.3.6-17-omarchy`. The driver binds only to the PO7-660. The five zone
+numbers are firmware zones whose physical locations may need to be identified
+by setting one zone at a time.
 
-## Build and use
+## Quick start
 
-### Desktop window
-
-For the optional GTK interface, install GTK 4.10 or newer and its development
-files, plus Polkit with a running desktop authentication agent.
+You need Rust and Cargo, Make, a C compiler, and kernel headers that match
+`uname -r`. Your system must allow the locally built kernel module to load.
+For the desktop app, also install GTK **4.10 or later** and its development
+files.
 
 ```sh
+git clone https://github.com/bwfront/po7-660-led.git
+cd po7-660-led
 cargo build --locked --features gui
 make -C kernel
-sudo insmod kernel/po7_660_led.ko
-./target/debug/po7-660-led gui
-```
-
-Choose **Alle Zonen** or an individual zone, then click a preset or confirm a
-custom color. **Alles aus** turns off all five zones regardless of the current
-selection. Each zone displays the current RGB color read from the firmware.
-The window runs as your desktop user.
-Reading colors requires no authentication. Polkit authenticates each write
-using the same executable's CLI. After rebuilding the module, unload any
-older copy with `sudo rmmod po7_660_led` before loading the new one.
-
-To let your current user change colors without repeated authentication, load
-the module with your numeric user ID. This grants write access to the five
-LED zone files only. The permission lasts until the module is unloaded.
-
-```sh
 sudo insmod kernel/po7_660_led.ko write_uid="$(id -u)"
 ./target/debug/po7-660-led gui
 ```
 
-### Command line
+`write_uid` gives your user write access to this module's five LED controls.
+You authenticate when loading the module. Color changes then run as your
+desktop user for as long as that instance of the module is loaded. If you load
+the module without `write_uid`, the GUI requests administrator access through
+Polkit for writes. Reading the current colors is available to normal users.
 
-You need Rust, a C toolchain, Make, and headers for your running Linux kernel.
-Kernel module loading must be enabled by your system's module signing policy.
+## Desktop controls
+
+- **Alle Zonen** applies the next color to every zone. Select **Zone 1–5** to
+  change just one. Each row displays the color read back from the firmware.
+- Click a preset to apply it immediately. With **Eigene Farbe**, the app applies
+  the color when you confirm the picker.
+- **Alles aus** sets every zone to black, regardless of which zone is selected.
+- The refresh button reads the current colors again.
+
+For the CLI without GTK, build with `cargo build --locked`. The following
+commands assume the module is already loaded with your user ID:
+
+| Command | Result |
+| --- | --- |
+| `./target/debug/po7-660-led status` | Read all five zones |
+| `./target/debug/po7-660-led status 2` | Read zone 2 |
+| `./target/debug/po7-660-led color 00aec7` | Set all zones to turquoise |
+| `./target/debug/po7-660-led color ff8000 2` | Set zone 2 to orange |
+| `./target/debug/po7-660-led off` | Set all zones to black |
+| `./target/debug/po7-660-led off 2` | Set zone 2 to black |
+
+Use six hexadecimal digits for colors. If you want to restore the previous
+colors after turning the LEDs off, record them with `status` first. The tool
+changes the color and brightness fields. Firmware lighting effects can
+override those colors, and persistence across reboots depends on the BIOS.
+
+## Troubleshooting
+
+- **Build reports missing kernel headers.** Check
+  `ls -ld "/lib/modules/$(uname -r)/build"` and install headers for that kernel.
+- **Driver is missing or already loaded.** Check `lsmod | grep po7_660_led`.
+  After rebuilding the module or changing its options, unload the old instance
+  with `sudo rmmod po7_660_led`, then repeat the `insmod` command above.
+- **The GUI still asks for a password.** Reload the module with `write_uid`
+  set to the UID of the desktop user who opens the window.
+- **Secure Boot rejects the module.** Follow your distribution's procedure for
+  signing and trusting locally built kernel modules.
+
+## Development
 
 ```sh
-cargo build --locked
+cargo fmt --all -- --check
+cargo test --locked --all-features
+cargo clippy --locked --all-features --all-targets -- -D warnings
 make -C kernel
-sudo insmod kernel/po7_660_led.ko
-sudo ./target/debug/po7-660-led status
-sudo ./target/debug/po7-660-led off
 ```
 
-Set all zones to a color or select a single zone by appending its number.
+The Rust CLI and GTK app use sysfs to talk to a small Linux WMI kernel module.
+The module exposes only the RGB read and write operations for the five zones.
+The protocol work is based on arn-c0de's
+[PO7-640 Linux Control Center](https://github.com/arn-c0de/PO7-640-Linux-Control-Center).
 
-```sh
-sudo ./target/debug/po7-660-led color 0a96fa
-sudo ./target/debug/po7-660-led color ff8000 2
-sudo ./target/debug/po7-660-led off 2
-sudo ./target/debug/po7-660-led status 2
-```
-
-`off` sets the selected color to black. It does not change the active firmware
-effect or remember the previous color. Use `status` to record the current colors
-before changing them. Changes across several zones are applied in order. If a
-zone fails, the CLI reports it and stops. A firmware effect can override the
-selected color.
-
-Use `sudo rmmod po7_660_led` to unload the module. The build does not install a
-service or configure anything to run on boot. Whether colors survive a restart
-depends on the firmware.
-
-The RGB WMI protocol is based on the
-[PO7-640 Linux Control Center](https://github.com/arn-c0de/PO7-640-Linux-Control-Center)
-by arn-c0de. This driver sends only the RGB get and set methods.
+Licensed under [GPL-2.0-or-later](LICENSE).
