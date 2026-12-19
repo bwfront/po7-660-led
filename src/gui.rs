@@ -245,6 +245,11 @@ impl Controls {
                     .is_ok()
             })
         });
+        if !can_write && std::env::var_os("APPIMAGE").is_some() {
+            self.status
+                .set_text("Load the LED driver with write_uid set to your user ID.");
+            return;
+        }
         self.set_sensitive(false);
         self.status.set_text("Applying LED settings…");
         let ui = self.clone();

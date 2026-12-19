@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Predator LED Control
+Comment=Control Acer Predator Orion PO7-660 RGB lighting
+Exec=po7-660-led gui
+Icon=po7-660-led
+Terminal=false
+Categories=Settings;HardwareSettings;

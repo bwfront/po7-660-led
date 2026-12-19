@@ -43,6 +43,21 @@ Polkit for writes. Reading the current colors is available to normal users.
 - **Turn all off** sets every zone to black, regardless of which zone is selected.
 - The refresh button reads the current colors again.
 
+## AppImage
+
+Install [appimagetool](https://github.com/AppImage/appimagetool/releases), then
+run `make appimage`. You can pass its path explicitly with
+`make appimage APPIMAGETOOL=/path/to/appimagetool`. To supply a local
+AppImage runtime, add `APPIMAGE_RUNTIME=/path/to/runtime`.
+
+The output is `target/Predator-LED-Control-<architecture>.AppImage`. It
+includes the desktop app and uses your system's GTK 4 libraries. Build and
+load the kernel module separately with `make module` and the `write_uid`
+command from the quick start. Launch the AppImage to open the desktop window.
+If FUSE is unavailable, run it with `--appimage-extract-and-run`.
+
+## Command line
+
 For the CLI without GTK, build with `cargo build --locked`. The following
 commands assume the module is already loaded with your user ID:
 
