@@ -20,6 +20,9 @@
 #define DEFAULT_BRIGHTNESS 9
 
 static DEFINE_MUTEX(rgb_lock);
+static uint write_uid;
+module_param(write_uid, uint, 0444);
+MODULE_PARM_DESC(write_uid, "Allow this local UID to write LED colors (default: root only)");
 
 struct zone_color {
 	u8 rgb[3];
@@ -118,7 +121,10 @@ static struct attribute *po7_led_attrs[] = {
 	&sensor_dev_attr_zone5.dev_attr.attr,
 	NULL,
 };
-ATTRIBUTE_GROUPS(po7_led);
+static const struct attribute_group po7_led_group = {
+	.name = "leds",
+	.attrs = po7_led_attrs,
+};
 
 static const struct dmi_system_id po7_models[] = {
 	{ .matches = {
@@ -130,7 +136,18 @@ static const struct dmi_system_id po7_models[] = {
 
 static int po7_probe(struct wmi_device *wdev, const void *context)
 {
-	return dmi_check_system(po7_models) ? 0 : -ENODEV;
+	kuid_t owner = make_kuid(&init_user_ns, write_uid);
+	int ret;
+
+	if (!dmi_check_system(po7_models))
+		return -ENODEV;
+	if (!uid_valid(owner))
+		return -EINVAL;
+	ret = devm_device_add_group(&wdev->dev, &po7_led_group);
+	if (ret || !write_uid)
+		return ret;
+	return sysfs_group_change_owner(&wdev->dev.kobj, &po7_led_group,
+					owner, GLOBAL_ROOT_GID);
 }
 
 static const struct wmi_device_id po7_wmi_ids[] = {
@@ -142,7 +159,6 @@ MODULE_DEVICE_TABLE(wmi, po7_wmi_ids);
 static struct wmi_driver po7_driver = {
 	.driver = {
 		.name = "po7_660_led",
-		.dev_groups = po7_led_groups,
 	},
 	.id_table = po7_wmi_ids,
 	.probe = po7_probe,

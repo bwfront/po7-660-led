@@ -1,4 +1,6 @@
 use std::ffi::{OsStr, OsString};
+use std::fs::OpenOptions;
+use std::path::Path;
 use std::process::ExitCode;
 
 use gtk4::gio::{self, SubprocessFlags};
@@ -8,6 +10,8 @@ use gtk4::{
     Application, ApplicationWindow, Box as GtkBox, Button, ColorDialog, ColorDialogButton,
     DropDown, Label, Orientation,
 };
+
+use crate::{find_device, selected_zones, DRIVER};
 
 pub(super) fn run() -> ExitCode {
     let app = Application::builder()
@@ -119,12 +123,23 @@ impl Controls {
     fn change(&self, command: &str, color: Option<String>) {
         let mut args = vec![OsString::from(command)];
         args.extend(color.map(OsString::from));
-        if self.zones.selected() != 0 {
-            args.push(self.zones.selected().to_string().into());
+        let zone = u8::try_from(self.zones.selected())
+            .ok()
+            .filter(|&value| value != 0);
+        if let Some(zone) = zone {
+            args.push(zone.to_string().into());
         }
+        let can_write = find_device(Path::new(DRIVER)).is_ok_and(|device| {
+            selected_zones(zone).all(|number| {
+                OpenOptions::new()
+                    .write(true)
+                    .open(device.join(format!("zone{number}")))
+                    .is_ok()
+            })
+        });
         self.row.set_sensitive(false);
         let ui = self.clone();
-        run_cli(true, args, move |result| match result {
+        run_cli(!can_write, args, move |result| match result {
             Ok(_) => ui.refresh(),
             Err(error) => ui.show(Err(error)),
         });

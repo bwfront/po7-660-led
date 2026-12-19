@@ -27,6 +27,15 @@ Reading colors requires no authentication. Polkit authenticates each write
 using the same executable's CLI. After rebuilding the module, unload any
 older copy with `sudo rmmod po7_660_led` before loading the new one.
 
+To let your current user change colors without repeated authentication, load
+the module with your numeric user ID. This grants write access to the five
+LED zone files only. The permission lasts until the module is unloaded.
+
+```sh
+sudo insmod kernel/po7_660_led.ko write_uid="$(id -u)"
+./target/debug/po7-660-led gui
+```
+
 ### Command line
 
 You need Rust, a C toolchain, Make, and headers for your running Linux kernel.

@@ -53,7 +53,10 @@ fn find_device(driver: &Path) -> io::Result<PathBuf> {
         if !entry.file_name().to_string_lossy().starts_with(GUID) {
             continue;
         }
-        if device.replace(entry.path()).is_some() {
+        let path = entry.path();
+        let leds = path.join("leds");
+        let path = if leds.is_dir() { leds } else { path };
+        if device.replace(path).is_some() {
             return Err(io::Error::other("Multiple Acer WMI devices are bound."));
         }
     }
@@ -65,9 +68,12 @@ fn read_color(path: &Path) -> io::Result<String> {
     Ok(value.trim().to_owned())
 }
 
+fn selected_zones(zone: Option<u8>) -> std::ops::RangeInclusive<u8> {
+    zone.map_or(ZONES, |number| number..=number)
+}
+
 fn run(device: &Path, action: &Action<'_>, zone: Option<u8>) -> Result<(), String> {
-    let zones = zone.map_or(ZONES, |number| number..=number);
-    for number in zones {
+    for number in selected_zones(zone) {
         let path = device.join(format!("zone{number}"));
         let apply = || -> io::Result<String> {
             if let Action::Set(color) = action {
