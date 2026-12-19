@@ -2,7 +2,7 @@
 
 Control the case and fan lighting on the **Acer Predator Orion 7000 PO7-660**
 from Linux. The GTK window offers one-click color presets, a custom color
-picker, and an **Alles aus** button. You can apply colors to all five zones or
+picker, and a **Turn all off** button. You can apply colors to all five zones or
 adjust them individually. The same controls are available from the terminal.
 
 The RGB interface was tested on a **PO7-660 with BIOS 1.09** using Linux
@@ -20,11 +20,13 @@ files.
 ```sh
 git clone https://github.com/bwfront/po7-660-led.git
 cd po7-660-led
-cargo build --locked --features gui
-make -C kernel
+make -j2
 sudo insmod kernel/po7_660_led.ko write_uid="$(id -u)"
 ./target/debug/po7-660-led gui
 ```
+
+The build produces `target/debug/po7-660-led` and `kernel/po7_660_led.ko`.
+Use `make app` or `make module` to rebuild just one of them.
 
 `write_uid` gives your user write access to this module's five LED controls.
 You authenticate when loading the module. Color changes then run as your
@@ -34,11 +36,11 @@ Polkit for writes. Reading the current colors is available to normal users.
 
 ## Desktop controls
 
-- **Alle Zonen** applies the next color to every zone. Select **Zone 1–5** to
+- **All zones** applies the next color to every zone. Select **Zone 1–5** to
   change just one. Each row displays the color read back from the firmware.
-- Click a preset to apply it immediately. With **Eigene Farbe**, the app applies
+- Click a preset to apply it immediately. With **Custom color**, the app applies
   the color when you confirm the picker.
-- **Alles aus** sets every zone to black, regardless of which zone is selected.
+- **Turn all off** sets every zone to black, regardless of which zone is selected.
 - The refresh button reads the current colors again.
 
 For the CLI without GTK, build with `cargo build --locked`. The following
@@ -76,7 +78,7 @@ override those colors, and persistence across reboots depends on the BIOS.
 cargo fmt --all -- --check
 cargo test --locked --all-features
 cargo clippy --locked --all-features --all-targets -- -D warnings
-make -C kernel
+make -j2
 ```
 
 The Rust CLI and GTK app use sysfs to talk to a small Linux WMI kernel module.

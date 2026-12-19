@@ -16,14 +16,14 @@ use gtk4::{
 use crate::{find_device, selected_zones, DRIVER, ZONES};
 
 const PRESETS: [(&str, &str); 8] = [
-    ("Rot", "ff303f"),
+    ("Red", "ff303f"),
     ("Orange", "ff8500"),
-    ("Warmweiß", "ffd6a0"),
-    ("Weiß", "ffffff"),
-    ("Grün", "37d96d"),
-    ("Türkis", "00aec7"),
-    ("Blau", "3478ff"),
-    ("Violett", "a46bff"),
+    ("Warm white", "ffd6a0"),
+    ("White", "ffffff"),
+    ("Green", "37d96d"),
+    ("Turquoise", "00aec7"),
+    ("Blue", "3478ff"),
+    ("Violet", "a46bff"),
 ];
 
 pub(super) fn run() -> ExitCode {
@@ -55,7 +55,7 @@ fn build_window(app: &Application) {
     let title = section_title("Predator PO7-660", "title-1");
     title.set_hexpand(true);
     header.append(&title);
-    let all_off = Button::with_label("Alles aus");
+    let all_off = Button::with_label("Turn all off");
     all_off.add_css_class("suggested-action");
     header.append(&all_off);
     layout.append(&header);
@@ -65,8 +65,8 @@ fn build_window(app: &Application) {
     layout.append(&panels);
 
     let zones = GtkBox::new(Orientation::Vertical, 8);
-    zones.append(&section_title("Zonen", "heading"));
-    let all_zones = ToggleButton::with_label("Alle Zonen");
+    zones.append(&section_title("Zones", "heading"));
+    let all_zones = ToggleButton::with_label("All zones");
     all_zones.set_active(true);
     zones.append(&all_zones);
     let selection = Rc::new(Cell::new(None));
@@ -102,7 +102,7 @@ fn build_window(app: &Application) {
 
     let palette = GtkBox::new(Orientation::Vertical, 12);
     palette.set_hexpand(true);
-    palette.append(&section_title("Farbe", "heading"));
+    palette.append(&section_title("Color", "heading"));
     panels.append(&palette);
 
     let status_row = GtkBox::new(Orientation::Horizontal, 12);
@@ -112,7 +112,7 @@ fn build_window(app: &Application) {
     status.set_xalign(0.0);
     status_row.append(&status);
     let refresh = Button::from_icon_name("view-refresh-symbolic");
-    refresh.set_tooltip_text(Some("LED-Status neu lesen"));
+    refresh.set_tooltip_text(Some("Refresh LED status"));
     status_row.append(&refresh);
     layout.append(&status_row);
 
@@ -141,7 +141,7 @@ fn section_title(text: &str, style: &str) -> Label {
 
 fn swatch(label: &Label, rgb: &str) {
     if rgb == "000000" {
-        label.set_text("Aus");
+        label.set_text("Off");
         label.set_tooltip_text(None);
     } else {
         label.set_markup(&format!("<span foreground=\"#{rgb}\">●</span>"));
@@ -174,7 +174,7 @@ fn build_palette(palette: &GtkBox, ui: &Controls) {
 
     let custom = GtkBox::new(Orientation::Horizontal, 8);
     let dialog = ColorDialog::builder()
-        .title("Eigene LED-Farbe")
+        .title("Choose a custom LED color")
         .with_alpha(false)
         .build();
     let picker = ColorDialogButton::new(Some(dialog));
@@ -192,7 +192,7 @@ fn build_palette(palette: &GtkBox, ui: &Controls) {
         ui_picker.change("color", Some(color), ui_picker.selection.get());
     });
     custom.append(&picker);
-    custom.append(&Label::new(Some("Eigene Farbe")));
+    custom.append(&Label::new(Some("Custom color")));
     palette.append(&custom);
 }
 
@@ -213,7 +213,7 @@ impl Controls {
 
     fn refresh(&self) {
         self.set_sensitive(false);
-        self.status.set_text("LED-Status wird gelesen …");
+        self.status.set_text("Reading LED status…");
         let ui = self.clone();
         run_cli(false, vec!["status".into()], move |result| {
             ui.set_sensitive(true);
@@ -224,7 +224,7 @@ impl Controls {
                             swatch(label, rgb);
                         }
                     }
-                    ui.status.set_text("LED-Status aktuell");
+                    ui.status.set_text("LED status is up to date");
                 }
                 Err(error) => ui.status.set_text(error.trim()),
             }
@@ -246,7 +246,7 @@ impl Controls {
             })
         });
         self.set_sensitive(false);
-        self.status.set_text("Licht wird eingestellt …");
+        self.status.set_text("Applying LED settings…");
         let ui = self.clone();
         run_cli(!can_write, args, move |result| match result {
             Ok(_) => ui.refresh(),
@@ -302,7 +302,7 @@ fn run_cli(
                 } else {
                     Err(err
                         .filter(|text| !text.trim().is_empty())
-                        .map_or_else(|| "LED-Befehl fehlgeschlagen.".to_owned(), Into::into))
+                        .map_or_else(|| "LED command failed.".to_owned(), Into::into))
                 }
             });
         done(result);
