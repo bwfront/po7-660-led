@@ -1,0 +1,9 @@
+[package]
+name = "po7-660-led"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Linux RGB controls for the Acer Predator Orion 7000 PO7-660"
+
+[lints.rust]
+unsafe_code = "forbid"

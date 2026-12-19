@@ -1,0 +1,8 @@
+/target/
+/kernel/.*.cmd
+/kernel/*.ko
+/kernel/*.mod
+/kernel/*.mod.c
+/kernel/*.o
+/kernel/Module.symvers
+/kernel/modules.order
