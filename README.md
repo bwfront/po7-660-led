@@ -9,6 +9,26 @@ numbered 1–5 because their physical locations have yet to be mapped.
 
 ## Build and use
 
+### Desktop window
+
+For the optional GTK interface, install GTK 4.10 or newer and its development
+files, plus Polkit with a running desktop authentication agent.
+
+```sh
+cargo build --locked --features gui
+make -C kernel
+sudo insmod kernel/po7_660_led.ko
+./target/debug/po7-660-led gui
+```
+
+Choose **All zones** or an individual zone, then pick a color and select
+**Apply color** or choose **Turn off**. The window runs as your desktop user.
+Reading colors requires no authentication. Polkit authenticates each write
+using the same executable's CLI. After rebuilding the module, unload any
+older copy with `sudo rmmod po7_660_led` before loading the new one.
+
+### Command line
+
 You need Rust, a C toolchain, Make, and headers for your running Linux kernel.
 Kernel module loading must be enabled by your system's module signing policy.
 

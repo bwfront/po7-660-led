@@ -5,5 +5,11 @@ edition = "2021"
 license = "GPL-2.0-or-later"
 description = "Linux RGB controls for the Acer Predator Orion 7000 PO7-660"
 
+[features]
+gui = ["dep:gtk4"]
+
+[dependencies]
+gtk4 = { version = "0.10", features = ["v4_10"], optional = true }
+
 [lints.rust]
 unsafe_code = "forbid"

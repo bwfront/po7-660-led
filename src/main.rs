@@ -4,6 +4,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+#[cfg(feature = "gui")]
+mod gui;
+
 const DRIVER: &str = "/sys/bus/wmi/drivers/po7_660_led";
 const GUID: &str = "7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56";
 const ZONES: std::ops::RangeInclusive<u8> = 1..=5;
@@ -57,6 +60,11 @@ fn find_device(driver: &Path) -> io::Result<PathBuf> {
     device.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "No Acer WMI device is bound."))
 }
 
+fn read_color(path: &Path) -> io::Result<String> {
+    let value = fs::read_to_string(path)?;
+    Ok(value.trim().to_owned())
+}
+
 fn run(device: &Path, action: &Action<'_>, zone: Option<u8>) -> Result<(), String> {
     let zones = zone.map_or(ZONES, |number| number..=number);
     for number in zones {
@@ -65,8 +73,7 @@ fn run(device: &Path, action: &Action<'_>, zone: Option<u8>) -> Result<(), Strin
             if let Action::Set(color) = action {
                 fs::write(&path, color)?;
             }
-            let value = fs::read_to_string(&path)?;
-            let value = value.trim();
+            let value = read_color(&path)?;
             if let Action::Set(color) = action {
                 if !value.eq_ignore_ascii_case(color) {
                     return Err(io::Error::other(format!(
@@ -74,7 +81,7 @@ fn run(device: &Path, action: &Action<'_>, zone: Option<u8>) -> Result<(), Strin
                     )));
                 }
             }
-            Ok(value.to_owned())
+            Ok(value)
         };
         let value = apply().map_err(|error| format!("Zone {number}: {error}"))?;
         println!("Zone {number}: #{value}");
@@ -85,8 +92,14 @@ fn run(device: &Path, action: &Action<'_>, zone: Option<u8>) -> Result<(), Strin
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    #[cfg(feature = "gui")]
+    if matches!(args.as_slice(), ["gui"]) {
+        return gui::run();
+    }
     if matches!(args.as_slice(), ["-h" | "--help" | "help"]) {
         println!("{USAGE}");
+        #[cfg(feature = "gui")]
+        println!("       po7-660-led gui");
         return ExitCode::SUCCESS;
     }
     let (action, zone) = match parse(&args) {

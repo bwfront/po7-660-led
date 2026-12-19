@@ -80,11 +80,11 @@ static ssize_t zone_store(struct device *dev, struct device_attribute *attr,
 	return count;
 }
 
-static SENSOR_DEVICE_ATTR(zone1, 0600, zone_show, zone_store, 0);
-static SENSOR_DEVICE_ATTR(zone2, 0600, zone_show, zone_store, 1);
-static SENSOR_DEVICE_ATTR(zone3, 0600, zone_show, zone_store, 2);
-static SENSOR_DEVICE_ATTR(zone4, 0600, zone_show, zone_store, 3);
-static SENSOR_DEVICE_ATTR(zone5, 0600, zone_show, zone_store, 4);
+static SENSOR_DEVICE_ATTR(zone1, 0644, zone_show, zone_store, 0);
+static SENSOR_DEVICE_ATTR(zone2, 0644, zone_show, zone_store, 1);
+static SENSOR_DEVICE_ATTR(zone3, 0644, zone_show, zone_store, 2);
+static SENSOR_DEVICE_ATTR(zone4, 0644, zone_show, zone_store, 3);
+static SENSOR_DEVICE_ATTR(zone5, 0644, zone_show, zone_store, 4);
 
 static struct attribute *po7_led_attrs[] = {
 	&sensor_dev_attr_zone1.dev_attr.attr,
