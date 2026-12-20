@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" != 0 ] || [ "$#" != 1 ]; then
+    echo "Usage: sudo sh packaging/install-driver DESKTOP_UID" >&2
+    exit 2
+fi
+
+case "$1" in
+    ''|*[!0-9]*) echo "Expected a numeric desktop UID." >&2; exit 2 ;;
+esac
+if [ "$1" -eq 0 ] || ! getent passwd "$1" >/dev/null; then
+    echo "Expected an existing non-root desktop user." >&2
+    exit 2
+fi
+if [ "$(cat /sys/class/dmi/id/product_name)" != "Predator PO7-660" ]; then
+    echo "This driver supports the Acer Predator PO7-660." >&2
+    exit 1
+fi
+if ! command -v dkms >/dev/null; then
+    echo "Install DKMS and headers for your running kernel first." >&2
+    exit 1
+fi
+
+project=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+source=/usr/src/po7-660-led-0.1.0
+install -d -m 755 "$source"
+install -m 644 "$project/kernel/po7_660_led.c" "$project/kernel/Makefile" \
+    "$project/kernel/dkms.conf" "$source/"
+dkms install po7-660-led/0.1.0
+
+printf 'options po7_660_led write_uid=%s\n' "$1" > /etc/modprobe.d/po7_660_led.conf
+printf 'po7_660_led\n' > /etc/modules-load.d/po7_660_led.conf
+if [ -d /sys/module/po7_660_led ]; then
+    modprobe -r po7_660_led
+fi
+modprobe po7_660_led

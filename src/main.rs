@@ -6,6 +6,7 @@ use std::process::ExitCode;
 
 #[cfg(feature = "gui")]
 mod gui;
+mod startup;
 
 const DRIVER: &str = "/sys/bus/wmi/drivers/po7_660_led";
 const GUID: &str = "7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56";
@@ -13,12 +14,20 @@ const ZONES: std::ops::RangeInclusive<u8> = 1..=5;
 const USAGE: &str = "Usage: po7-660-led status [ZONE]\n\
                             po7-660-led off [ZONE]\n\
                             po7-660-led color RRGGBB [ZONE]\n\
+                            po7-660-led save\n\
+                            po7-660-led restore\n\
                      ZONE is 1–5. Omit it to select every zone.";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Action<'a> {
     Status,
     Set(&'a str),
+    Save,
+    Restore,
+}
+
+fn valid_color(color: &str) -> bool {
+    color.len() == 6 && color.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn parse<'a>(args: &[&'a str]) -> Result<(Action<'a>, Option<u8>), &'static str> {
@@ -27,12 +36,14 @@ fn parse<'a>(args: &[&'a str]) -> Result<(Action<'a>, Option<u8>), &'static str>
         ["off", rest @ ..] => (Action::Set("000000"), rest),
         ["color", color, rest @ ..] => {
             let color = color.strip_prefix('#').unwrap_or(color);
-            if color.len() != 6 || !color.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            if !valid_color(color) {
                 return Err("Color must contain exactly six hexadecimal digits.");
             }
             (Action::Set(color), rest)
         }
-        _ => return Err("Expected status, off, or color."),
+        ["save"] => return Ok((Action::Save, None)),
+        ["restore"] => return Ok((Action::Restore, None)),
+        _ => return Err("Expected status, off, color, save, or restore."),
     };
     match rest {
         [] => Ok((action, None)),
@@ -117,7 +128,18 @@ fn main() -> ExitCode {
     };
     let result = find_device(Path::new(DRIVER))
         .map_err(|error| format!("Cannot find the LED driver at {DRIVER}: {error}"))
-        .and_then(|device| run(&device, &action, zone));
+        .and_then(|device| match action {
+            Action::Save => startup::save(&device)
+                .map_err(|error| format!("Cannot save the startup profile: {error}")),
+            Action::Restore => startup::restore(&device),
+            Action::Status => run(&device, &action, zone),
+            Action::Set(_) => {
+                run(&device, &action, zone)?;
+                startup::remember(&device).map_err(|error| {
+                    format!("Colors changed, but the startup profile could not be saved: {error}")
+                })
+            }
+        });
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

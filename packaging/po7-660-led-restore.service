@@ -1,0 +1,9 @@
+[Unit]
+Description=Restore Predator PO7-660 LED colors
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/po7-660-led restore
+
+[Install]
+WantedBy=default.target

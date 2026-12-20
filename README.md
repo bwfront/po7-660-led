@@ -75,6 +75,25 @@ colors after turning the LEDs off, record them with `status` first. The tool
 changes the color and brightness fields. Firmware lighting effects can
 override those colors, and persistence across reboots depends on the BIOS.
 
+## Restore colors after a reboot
+
+On systems with systemd, install DKMS and the headers for your running kernel.
+Then run `make enable-startup` as your desktop user. The setup installs the
+driver through DKMS, configures it to load at boot, and enables a per-user
+service that restores your saved colors at login. DKMS rebuilds the module for
+kernel updates when matching headers are available.
+
+Setup captures your current colors the first time. Once the profile exists,
+color changes from the GUI, AppImage, and CLI update it automatically when run
+as your desktop user. Use `po7-660-led save` to capture a profile manually or
+`po7-660-led restore` to apply it immediately. The profile lives at
+`$XDG_CONFIG_HOME/po7-660-led/colors`, or under `~/.config` by default.
+
+To keep the LEDs dark after login, click **Turn all off** once after setup.
+The firmware may still light the PC before Linux starts. To stop applying the
+profile at login, run
+`systemctl --user disable --now po7-660-led-restore.service`.
+
 ## Troubleshooting
 
 - **Build reports missing kernel headers.** Check
